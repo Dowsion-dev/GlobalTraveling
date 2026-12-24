@@ -66,11 +66,11 @@ public class HookMain implements IXposedHookLoadPackage {
                 double[] c = readFromTmp();
                 if (c == null) return;
 
-                double d = getDrift();
+                c = drift.position(c[0], c[1], SystemClock.elapsedRealtime());
                 String name = param.method.getName();
 
-                if (name.equals("getLatitude")) param.setResult(c[0] + d);
-                else if (name.equals("getLongitude")) param.setResult(c[1] + d);
+                if (name.equals("getLatitude")) param.setResult(c[0]);
+                else if (name.equals("getLongitude")) param.setResult(c[1]);
                 else if (name.equals("getAccuracy")) param.setResult(3.0f + new Random().nextFloat());
                 else if (name.equals("getSpeed")) param.setResult(0.0f); // 强制静止
                 else if (name.equals("getAltitude")) param.setResult(50.0d);
@@ -265,13 +265,13 @@ public class HookMain implements IXposedHookLoadPackage {
         if (loc == null) return;
         double[] c = readFromTmp();
         if (c != null) {
-            double d = getDrift();
+            c = drift.position(c[0], c[1], SystemClock.elapsedRealtime());
             try {
-                XposedHelpers.setDoubleField(loc, "mLatitude", c[0] + d);
-                XposedHelpers.setDoubleField(loc, "mLongitude", c[1] + d);
+                XposedHelpers.setDoubleField(loc, "mLatitude", c[0]);
+                XposedHelpers.setDoubleField(loc, "mLongitude", c[1]);
             } catch (Throwable t) {
-                loc.setLatitude(c[0] + d);
-                loc.setLongitude(c[1] + d);
+                loc.setLatitude(c[0]);
+                loc.setLongitude(c[1]);
             }
             loc.setAccuracy(3.0f + new Random().nextFloat());
             loc.setProvider(LocationManager.GPS_PROVIDER);
@@ -285,7 +285,7 @@ public class HookMain implements IXposedHookLoadPackage {
         }
     }
 
-    private double getDrift() { return (new Random().nextDouble() - 0.5) * 0.00002; }
+    private final LocationDrift drift = new LocationDrift();
 
     private double[] readFromTmp() {
         try {

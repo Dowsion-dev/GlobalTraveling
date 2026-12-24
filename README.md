@@ -1,5 +1,19 @@
 # Shadow(影子) 🌍
 
+## [下载 Shadow v1.3](https://github.com/Dowsion-dev/GlobalTraveling/raw/main/Shadow_v1.3.apk)
+
+此版基于 v1.2 网页地图版制作，已通过真机测试。签名与原版 v1.2 不同，请先备份地图 Key 和配置，再卸载原版并安装新版。
+
+选点并启用虚拟定位后，位置会以所选地址为圆心，在半径 50 米内随机漂移。每分钟生成一个随机目标，位置会逐步移向该目标。重新选点并应用后，漂移中心随之更新。
+
+搜索地点或长按地图选点后，点「收藏」输入名称。点「收藏夹」可重新选中地址，再点「收藏」可改名或删除。收藏仅保存在本机，选择收藏后需点「开始模拟」才会应用。
+
+### 构建 v1.3
+
+将原版 APK 放在项目根目录，命名为 `Shadow_v1.2 (1).apk`，SHA-256 为 `9badc945d66cb55904e351cf10d90c7396024a005be481a18c590d1eb54a8d50`。准备 JDK 17、Python 3、Android SDK 34、Build Tools 34.0.0 和 Apktool 2.11.1。设置 `ANDROID_HOME` 和 `APKTOOL_JAR` 后运行 `bash v1.3/build.sh`。脚本使用本机已有的 `~/.android/debug.keystore` 签名，覆盖根目录的 `Shadow_v1.3.apk`。直接用 Gradle 构建 `app/` 会得到原生地图版。
+
+## 上游项目说明
+
 ![Android](https://img.shields.io/badge/Android-10%2B-green.svg)
 ![LSPosed](https://img.shields.io/badge/LSPosed-Module-blue.svg)
 ![License](https://img.shields.io/badge/License-GPL%20v3.0-orange.svg)

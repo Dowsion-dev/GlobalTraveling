@@ -14,6 +14,7 @@ import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.ArrayAdapter;
 import android.widget.AutoCompleteTextView;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -58,6 +59,8 @@ public class MainActivity extends AppCompatActivity implements Inputtips.Inputti
 
     private String fixedMac;
     private String fixedSSID;
+    private boolean hasSelection;
+    private SharedPreferences favorites;
     private double selectLat = 0;
     private double selectLng = 0;
     private String currentName = "手动选点";
@@ -145,6 +148,9 @@ public class MainActivity extends AppCompatActivity implements Inputtips.Inputti
 
         tvStatus = findViewById(R.id.tv_status);
         etSearch = findViewById(R.id.et_search);
+        favorites = getSharedPreferences("NamedFavorites", MODE_PRIVATE);
+        findViewById(R.id.btn_favorite).setOnClickListener(v -> editFavorite());
+        findViewById(R.id.btn_favorites).setOnClickListener(v -> showFavorites());
         historyContainer = findViewById(R.id.history_container);
 
         mapView = findViewById(R.id.map);
@@ -198,7 +204,7 @@ public class MainActivity extends AppCompatActivity implements Inputtips.Inputti
 
         // 按钮事件
         findViewById(R.id.btn_start).setOnClickListener(v -> {
-            if (selectLat == 0) return;
+            if (!hasSelection) return;
             writeToSystemTmp(selectLat + "," + selectLng + ",1," + fixedMac + "," + fixedSSID, true);
             saveHistory(currentName, selectLat, selectLng);
         });
@@ -206,27 +212,103 @@ public class MainActivity extends AppCompatActivity implements Inputtips.Inputti
         findViewById(R.id.btn_stop).setOnClickListener(v -> writeToSystemTmp("0,0,0,0,0", false));
 
         findViewById(R.id.btn_set_default).setOnClickListener(v -> {
-            if (selectLat == 0) {
+            if (!hasSelection) {
                 Toast.makeText(this, "请先选点", Toast.LENGTH_SHORT).show();
                 return;
             }
             getSharedPreferences(PREF_HISTORY, Context.MODE_PRIVATE).edit()
-                    .putFloat(KEY_DEF_LAT, (float) selectLat)
-                    .putFloat(KEY_DEF_LNG, (float) selectLng)
+                    .putString(KEY_DEF_LAT, Double.toString(selectLat))
+                    .putString(KEY_DEF_LNG, Double.toString(selectLng))
                     .putString(KEY_DEF_NAME, currentName)
                     .apply();
             Toast.makeText(this, "✅ 已设为默认位置", Toast.LENGTH_SHORT).show();
         });
     }
 
-    // --- 辅助逻辑保持不变 ---
+    private String selectedKey() {
+        return selectLat + "," + selectLng;
+    }
+
+    private void refreshFavoriteButton() {
+        TextView button = findViewById(R.id.btn_favorite);
+        button.setText(favorites.contains(selectedKey()) ? "已收藏" : "收藏");
+    }
+
+    private void editFavorite() {
+        if (!hasSelection) {
+            Toast.makeText(this, "请先选点", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String key = selectedKey();
+        String saved = favorites.getString(key, null);
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("输入地址名称");
+        input.setText(saved != null ? saved : "手动选点".equals(currentName) ? "" : currentName);
+        input.selectAll();
+        int margin = dp2px(22);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(saved == null ? "收藏当前选点" : "编辑收藏")
+                .setPositiveButton("保存", null)
+                .setNegativeButton("取消", null)
+                .create();
+        dialog.setView(input, margin, dp2px(8), margin, 0);
+        if (saved != null) {
+            dialog.setButton(AlertDialog.BUTTON_NEUTRAL, "删除", (d, which) ->
+                    new AlertDialog.Builder(this)
+                            .setMessage("从收藏夹删除「" + saved + "」？")
+                            .setNegativeButton("取消", null)
+                            .setPositiveButton("删除", (confirm, action) -> {
+                                favorites.edit().remove(key).apply();
+                                refreshFavoriteButton();
+                            }).show());
+        }
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String name = input.getText().toString().trim();
+            if (name.isEmpty()) {
+                input.setError("请输入地址名称");
+                return;
+            }
+            favorites.edit().putString(key, name).apply();
+            updateSelection(selectLat, selectLng, name);
+            dialog.dismiss();
+            Toast.makeText(this, "已保存到收藏夹", Toast.LENGTH_SHORT).show();
+        });
+    }
+
+    private void showFavorites() {
+        List<String> keys = new ArrayList<>(favorites.getAll().keySet());
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this).setTitle("收藏夹")
+                .setNegativeButton("关闭", null);
+        if (keys.isEmpty()) {
+            dialog.setMessage("暂无收藏。搜索地点或长按地图选点，再点「收藏」。").show();
+            return;
+        }
+        keys.sort((a, b) -> favorites.getString(a, "").compareToIgnoreCase(favorites.getString(b, "")));
+        String[] labels = new String[keys.size()];
+        for (int i = 0; i < labels.length; i++) {
+            String key = keys.get(i);
+            labels[i] = favorites.getString(key, "") + "\n" + key.replace(",", ", ");
+        }
+        dialog.setItems(labels, (d, index) -> {
+            String key = keys.get(index);
+            String[] coords = key.split(",");
+            double lat = Double.parseDouble(coords[0]);
+            double lng = Double.parseDouble(coords[1]);
+            aMap.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(lat, lng), 16));
+            updateSelection(lat, lng, favorites.getString(key, ""));
+        }).show();
+    }
 
     private void loadDefaultLocation() {
         SharedPreferences prefs = getSharedPreferences(PREF_HISTORY, Context.MODE_PRIVATE);
-        float lat = prefs.getFloat(KEY_DEF_LAT, 0);
-        float lng = prefs.getFloat(KEY_DEF_LNG, 0);
+
         String name = prefs.getString(KEY_DEF_NAME, "默认位置");
-        if (lat != 0 && lng != 0) {
+        if (prefs.contains(KEY_DEF_LAT) && prefs.contains(KEY_DEF_LNG)) {
+            // 兼容旧版本的 float 默认坐标，新版本保留选点精度。
+            double lat = Double.parseDouble(prefs.getAll().get(KEY_DEF_LAT).toString());
+            double lng = Double.parseDouble(prefs.getAll().get(KEY_DEF_LNG).toString());
             aMap.moveCamera(CameraUpdateFactory.newLatLngZoom(new LatLng(lat, lng), 16));
             updateSelection(lat, lng, name);
         } else {
@@ -251,6 +333,8 @@ public class MainActivity extends AppCompatActivity implements Inputtips.Inputti
         if (name.equals("手动选点")) return;
         SharedPreferences prefs = getSharedPreferences(PREF_HISTORY, Context.MODE_PRIVATE);
         String raw = prefs.getString(KEY_HISTORY, "");
+        // 历史记录使用逗号和竖线作为分隔符，收藏夹保留原名。
+        name = name.replace(',', '，').replace('|', '｜');
         String newItem = name + "|" + lat + "|" + lng;
         List<String> list = new ArrayList<>();
         if (!raw.isEmpty()) { for (String s : raw.split(",")) list.add(s); }
@@ -328,7 +412,9 @@ public class MainActivity extends AppCompatActivity implements Inputtips.Inputti
     }
 
     private void updateSelection(double lat, double lng, String title) {
+        hasSelection = true;
         selectLat = lat;
+        refreshFavoriteButton();
         selectLng = lng;
         currentName = title;
         aMap.clear();
