@@ -3,7 +3,7 @@ import struct,re
 base=Path('src/smali_classes3/com/kankan/globaltraveling')
 a=base/'MainActivity.smali'
 s=a.read_text()
-for field in ['currentLat','currentLng','currentName','tvStatus']:
+for field in ['currentLat','currentLng','currentName','tvStatus','webView']:
     s=s.replace('.field private '+field+':','.field '+field+':')
 i=s.index('    return-void',s.index('.method private initApp()V'))
 s=s[:i]+'''    invoke-static {p0}, Lcom/kankan/globaltraveling/Favorites;->attach(Lcom/kankan/globaltraveling/MainActivity;)V
